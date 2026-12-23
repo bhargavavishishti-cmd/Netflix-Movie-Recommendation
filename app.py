@@ -47,7 +47,7 @@ def recommend(movie):
 
     for i in movies_list:
         recommended_movies.append(
-            movies.iloc[i[0]].title
+            movies.iloc[i[0]]["original_title"]
         )
 
     return recommended_movies
