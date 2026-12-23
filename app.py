@@ -19,7 +19,7 @@ st.title("🎬 Netflix Movie Recommendation System")
 
 st.write("Discover movies similar to your favourite movie!")
 
-movie_list = movies["title"].values
+movie_list = movies["original_title"].values
 
 selected_movie = st.selectbox(
     "Select a movie:",
@@ -29,7 +29,7 @@ selected_movie = st.selectbox(
 def recommend(movie):
 
     movie_index = movies[
-        movies["title"] == movie
+        movies["original_title"] == movie
     ].index[0]
 
     distances = cosine_similarity(
