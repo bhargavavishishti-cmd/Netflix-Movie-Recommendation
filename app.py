@@ -1,62 +1,124 @@
 
-
 import streamlit as st
 import pickle
+import requests
 from scipy.sparse import load_npz
 from sklearn.metrics.pairwise import cosine_similarity
 
 st.set_page_config(
-    page_title="Netflix Movie Recommendation",
+    page_title="Netflix Movie Recommender",
     page_icon="🎬",
     layout="wide"
 )
 
-movies = pickle.load(open("movie_list.pkl", "rb"))
+with open("movie_list.pkl", "rb") as file:
+    movies = pickle.load(file)
 
-vectors = load_npz("vectors.npz")
+movie_vectors = load_npz("vectors.npz")
+similarity = cosine_similarity(movie_vectors, movie_vectors)
 
-st.title("🎬 Netflix Movie Recommendation System")
+TMDB_TOKEN = st.secrets["TMDB_TOKEN"]
 
-st.write("Discover movies similar to your favourite movie!")
+@st.cache_data(show_spinner=False)
+def get_movie_details(movie_name):
+    url = "https://api.themoviedb.org/3/search/movie"
 
-movie_list = movies["original_title"].values
+    headers = {
+        "Authorization": f"Bearer {TMDB_TOKEN}",
+        "accept": "application/json"
+    }
 
-selected_movie = st.selectbox(
-    "Select a movie:",
-    movie_list
-)
+    params = {
+        "query": movie_name,
+        "include_adult": False
+    }
+
+    try:
+        response = requests.get(
+            url,
+            headers=headers,
+            params=params,
+            timeout=15
+        )
+        response.raise_for_status()
+
+        results = response.json().get("results", [])
+
+        if results:
+            result = results[0]
+            poster_path = result.get("poster_path")
+
+            if poster_path:
+                return (
+                    "https://image.tmdb.org/t/p/w500"
+                    + poster_path
+                )
+
+    except requests.RequestException:
+        return None
+
+    return None
+
 
 def recommend(movie):
-
     movie_index = movies[
-        movies["original_title"] == movie
+        movies["title"] == movie
     ].index[0]
 
-    distances = cosine_similarity(
-        vectors[movie_index],
-        vectors
-    ).flatten()
+    distances = similarity[movie_index]
 
-    movies_list = sorted(
-        list(enumerate(distances)),
+    movie_list = sorted(
+        enumerate(distances),
         reverse=True,
         key=lambda x: x[1]
-    )[1:6]
+    )
 
     recommended_movies = []
 
-    for i in movies_list:
+    for index, score in movie_list:
+        if index == movie_index:
+            continue
+
         recommended_movies.append(
-            movies.iloc[i[0]]["original_title"]
+            movies.iloc[index]["title"]
         )
+
+        if len(recommended_movies) == 5:
+            break
 
     return recommended_movies
 
-if st.button("Recommend Movies"):
 
+st.title("🎬 Netflix Movie Recommendation System")
+
+st.write(
+    "Discover movies similar to your favourite movies!"
+)
+
+selected_movie = st.selectbox(
+    "Select a movie",
+    movies["title"].values
+)
+
+if st.button("Recommend Movies"):
     recommendations = recommend(selected_movie)
 
-    st.subheader("Recommended Movies For You")
+    st.subheader("Recommended Movies")
 
-    for i, movie in enumerate(recommendations, 1):
-        st.write(f"{i}. {movie}")
+    columns = st.columns(5)
+
+    for column, movie_name in zip(
+        columns, recommendations
+    ):
+        with column:
+            poster = get_movie_details(movie_name)
+
+            if poster:
+                st.image(
+                    poster,
+                    use_container_width=True
+                )
+            else:
+                st.info("Poster unavailable")
+
+            st.caption(movie_name)
