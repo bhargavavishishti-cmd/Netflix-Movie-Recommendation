@@ -80,7 +80,7 @@ def recommend(movie):
             continue
 
         recommended_movies.append(
-            movies.iloc[index]["title"]
+            movies.iloc[index]["original_title"]
         )
 
         if len(recommended_movies) == 5:
@@ -97,7 +97,7 @@ st.write(
 
 selected_movie = st.selectbox(
     "Select a movie",
-    movies["title"].values
+    movies["original_title"].values
 )
 
 if st.button("Recommend Movies"):
