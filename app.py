@@ -62,7 +62,7 @@ def get_movie_details(movie_name):
 
 def recommend(movie):
     movie_index = movies[
-        movies["title"] == movie
+        movies["original_title"] == movie
     ].index[0]
 
     distances = similarity[movie_index]
